@@ -1,0 +1,158 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: mwanyumba7/the_kanuni_mfumo_scout
+    source: https://github.com/mwanyumba7/the_kanuni_mfumo_scout
+    branch: main
+    commit: "2ad5a7be"
+    scope: [adk_mcp_tools/adk_mcp_server/adk_server.py, adk_mcp_tools/adk_mcp_server/agent.py, adk_mcp_tools/google_maps_mcp_agent/agent.py,
+      google_search_on_nyeri_agent/agent.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T16:53:31Z'
+    url: https://a2as.org/certified/agents/mwanyumba7/the_kanuni_mfumo_scout
+  signatures:
+    digest: sha256:wxOXfTM5-bC0pB4Buqi83zKwbQ-u527uXmA6BKU7ufQ
+    key: ed25519:5Gtwhl4p6UMY8KAdkTbMCAbzsDCQcON3-7nG0TYzXuo
+    sig: ed25519:VFItyLYMGQpQJMiQOCNV2f2g-McifIP7zupbU8bq6qvpDWyZdnz21aBi823icBUQH8_xw0PkWfInjfHky9MCAw
+
+agents:
+  root_agent.0:
+    type: instance
+    models: [gemini-2.5-flash]
+    tools: [google_search]
+    params:
+      name: google_search_on_nyeri_agent
+      instruction: ['Answer questions using Google Search to help local entrepreneurs and citizens of the Nyeri County Goverment
+          in Kenya to quickly navigate complex, lengthy county government websites to find documents and information about
+          specific opportunities or services. Always cite sources.']
+      description: "Professional helpful search assistant with Google Search capabilities to help local entrepreneurs and\
+        \ citizens of the Nyeri County Goverment in Kenya to quickly navigate complex, lengthy county government websites\
+        \ to find documents and information about specific opportunities or services.\n    Below are all the important links\
+        \ that you can use to get most of the information\n    - Here is the link to the Nyeri County Government Website:\
+        \ https://www.nyeri.go.ke/ \n    - Here is the link that contains all the Budgets for Nyeri County: https://www.nyeri.go.ke/budget-2024-2025/\n\
+        \    - Here is the link that contains all the Tenders for Nyeri County: https://www.nyeri.go.ke/cgntenders/ \n   \
+        \ - Here is the link that contains all the County Reports for Nyeri County: https://www.nyeri.go.ke/reports/\n   \
+        \ - Here is a link on all the Nyeri Counties Acts and Bills : https://www.nyeri.go.ke/actsnbills/ \n    Use the above\
+        \ links to get most of the information about Nyeri County Government in Kenya."
+      instance: root_agent
+  root_agent.1:
+    type: instance
+    models: [MODEL]
+    tools: [adk_server, load_web_page]
+    mcp: [adk_server]
+    params:
+      name: web_reader_mcp_client_agent
+      instruction: [Use the 'load_web_page' tool to fetch content from a URL provided by the user.]
+      instance: root_agent
+  root_agent.2:
+    type: instance
+    models: [MODEL]
+    tools: [server-google-maps]
+    mcp: [server-google-maps]
+    params:
+      name: maps_assistant_agent
+      instruction: ['Help the user with mapping, directions, and finding places using Google Maps tools specifically for Nyeri
+          County in Kenya. Be as detailed as possible and offer step-by-step guidance always when asked for directions or
+          location information.']
+      instance: root_agent
+
+models:
+  gemini-2.5-flash:
+    type: literal
+    agents: [root_agent.0]
+  MODEL:
+    type: literal
+    agents: [root_agent.1, root_agent.2]
+
+tools:
+  adk_server:
+    type: mcp
+    agents: [root_agent.1]
+    params:
+      class: MCPToolset
+      mcp_server: adk_server
+  google_search:
+    type: module
+    agents: [root_agent.0]
+  load_web_page:
+    type: mcp
+    agents: [root_agent.1]
+    mcp: [adk_server]
+    params:
+      source: tool_filter
+      mcp_server: adk_server
+  server-google-maps:
+    type: mcp
+    agents: [root_agent.2]
+    params:
+      class: MCPToolset
+      mcp_server: server-google-maps
+
+mcp:
+  adk_server:
+    type: process
+    agents: [root_agent.1]
+    params:
+      class: MCPToolset
+      connection_type: StdioConnectionParams
+      command: python3
+      args: ['C:\Users\user\Desktop\DevFest_Nyeri_2025\adk_mcp_tools\adk_mcp_server\adk_server.py']
+      timeout: "30"
+      tool_filter: [load_web_page]
+  server-google-maps:
+    type: process
+    agents: [root_agent.2]
+    params:
+      class: MCPToolset
+      connection_type: StdioConnectionParams
+      command: npx
+      args: [-y, '@modelcontextprotocol/server-google-maps']
+      env:
+        GOOGLE_MAPS_API_KEY: GOOGLE_MAPS_API_KEY
+      timeout: "30"
+
+imports:
+  adk_to_mcp_tool_type: google.adk.tools.mcp_tool.conversion_utils.adk_to_mcp_tool_type
+  Agent: google.adk.agents.Agent
+  agent: agent
+  asyncio: asyncio
+  FunctionTool: google.adk.tools.function_tool.FunctionTool
+  google_search: google.adk.tools.google_search
+  InitializationOptions: mcp.server.models.InitializationOptions
+  json: json
+  LlmAgent: google.adk.agents.LlmAgent
+  load_dotenv: dotenv.load_dotenv
+  load_web_page: google.adk.tools.load_web_page.load_web_page
+  mcp_types: mcp.types
+  MCPToolset: google.adk.tools.mcp_tool.mcp_toolset.MCPToolset
+  NotificationOptions: mcp.server.lowlevel.NotificationOptions
+  os: os
+  Server: mcp.server.lowlevel.Server
+  stdio: mcp.server.stdio
+  StdioConnectionParams: google.adk.tools.mcp_tool.mcp_toolset.StdioConnectionParams
+  StdioServerParameters: google.adk.tools.mcp_tool.mcp_toolset.StdioServerParameters
+
+functions:
+  call_mcp_tool:
+    type: tool
+    module: adk_mcp_tools.adk_mcp_server.adk_server
+    args: [name, arguments]
+    params:
+      returns: list[mcp_types.Content]
+  list_mcp_tools:
+    type: tool
+    module: adk_mcp_tools.adk_mcp_server.adk_server
+    params:
+      returns: list[mcp_types.Tool]
+  run_mcp_stdio_server:
+    type: async
+    module: adk_mcp_tools.adk_mcp_server.adk_server
+
+variables:
+  GOOGLE_MAPS_API_KEY:
+    type: env
+    params:
+      caller: [os.environ.get]
+      path: [adk_mcp_tools.google_maps_mcp_agent.agent]
